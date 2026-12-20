@@ -48,8 +48,8 @@ document.querySelectorAll('#rng button').forEach(function(bt){bt.onclick=functio
 /* Fines gauge */
 (function(){var s=$('gauge'),cx=100,cy=100,R=80,f=(owed+paid)?owed/(owed+paid):0;
   function arc(a,b,c){var p=function(t){return [cx+R*Math.cos(Math.PI*(1-t)),cy-R*Math.sin(Math.PI*(1-t))]},A=p(a),B2=p(b);return '<path d="M'+A[0]+' '+A[1]+' A'+R+' '+R+' 0 0 1 '+B2[0]+' '+B2[1]+'" fill="none" stroke="'+c+'" stroke-width="16" stroke-linecap="round"/>'}
-  s.innerHTML=arc(0,1,'var(--line)')+arc(0,f,'#d6504a')+'<text x="14" y="108" font-size="10" fill="var(--mute)">paid &#2547;'+paid.toLocaleString()+'</text>';
-  $('gv').innerHTML='&#2547;'+owed.toLocaleString()})();
+  s.innerHTML=arc(0,1,'var(--line)')+arc(0,f,'#d6504a');
+  $('gv').innerHTML='&#2547;'+owed.toLocaleString();$('gp').textContent=' \u00b7 \u09f3'+paid.toLocaleString()+' already paid'})();
 
 /* Donut */
 var PAL=['#2563a8','#c99a3a','#1b8a8f','#7a5fc4','#d6504a','#5a9a3c','#8a6d3b','#4a6fa5'],C=D.cats.map(function(c,i){return [c[0],c[1],PAL[i%PAL.length]]}),tot=C.reduce(function(s,c){return s+c[1]},0)||1;

@@ -14,3 +14,22 @@
 @media(max-width:900px){.dash .s8,.dash .s7,.dash .s5,.dash .s4,.dash .s6{grid-column:span 12}}
 @media(prefers-reduced-motion:reduce){.dash *{transition:none!important}}
 .dash .noact{position:absolute;inset:0 0 40px 0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:.9rem;padding:0 20px;pointer-events:none}
+/* Member dashboard */
+.dash .mloan{display:flex;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.dash .mloan:last-child{border:0}
+.dash .mloan .cov{flex:0 0 64px;width:64px;height:94px;padding:8px 6px;font-size:.58rem}
+.dash .mi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dash .mi b{font:700 1rem var(--serif)}
+.dash .mi .muted{font-size:.84rem}
+.dash .mr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.dash .pill.ok{background:rgba(27,138,143,.14);color:var(--teal)}
+.dash .pill.soon{background:rgba(201,154,58,.2);color:#8a6410}
+.dash .kpi.one{grid-template-columns:1fr}
+.dash .kpi .n.dn{color:var(--coral)}
+.dash .owed{font:700 2.4rem/1.1 var(--serif)}
+.dash .owed.dn{color:var(--coral)}.dash .owed.up{color:var(--teal)}
+.dash .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.dash .bar i{display:block;height:100%;background:var(--teal)}
+.dash .lg{justify-content:space-between}
+.dash .hrow span:nth-child(1){font-weight:600}
+@media(max-width:600px){.dash .mloan{flex-wrap:wrap}.dash .mr{flex-direction:row;align-items:center;width:100%;justify-content:flex-start}}

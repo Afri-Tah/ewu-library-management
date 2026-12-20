@@ -192,3 +192,11 @@ function render_cover(array $book): string {
     }
     return $html . '</div>';
 }
+
+/** Image URL for a book: its own cover, else the Open Library cover by ISBN, else null. */
+function cover_url_for(array $book): ?string {
+    $src = cover_src($book['cover_image'] ?? null);
+    if ($src) return $src;
+    $isbn = preg_replace('/[^0-9Xx]/', '', (string)($book['isbn'] ?? ''));
+    return $isbn !== '' ? 'https://covers.openlibrary.org/b/isbn/' . $isbn . '-L.jpg?default=false' : null;
+}

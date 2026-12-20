@@ -125,7 +125,7 @@ $data = [
 
     <article class="c s4 gauge"><h2 style="text-align:left">Fines</h2><p class="sub" style="text-align:left">Collected vs still owed</p>
       <svg viewBox="0 0 200 110" id="gauge" role="img" aria-label="Fines collected versus outstanding"></svg>
-      <div class="big" id="gv"></div><div class="sub" style="margin:2px 0 0">still owed today &middot; &#2547;<?php echo (int)FINE_PER_DAY; ?> per day</div></article>
+      <div class="big" id="gv"></div><div class="sub" style="margin:2px 0 0">still owed today &middot; &#2547;<?php echo (int)FINE_PER_DAY; ?> per day<span id="gp"></span></div></article>
 
     <article class="c s4"><h2>What people read</h2><p class="sub">Borrows by category</p><div class="donut"><svg viewBox="0 0 120 120" width="130" id="donut"></svg><ul id="cats"></ul></div></article>
 

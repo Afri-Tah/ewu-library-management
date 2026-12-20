@@ -1,3 +1,6 @@
 .DS_Store
 *.log
 /vendor/
+
+/uploads/covers/*
+!/uploads/covers/.gitkeep
