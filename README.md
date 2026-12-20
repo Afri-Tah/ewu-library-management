@@ -185,3 +185,16 @@ Full details in [`SECURITY.md`](./SECURITY.md).
 ---
 
 Developed for **CSE302 — Database Systems**, East West University.
+
+## Fines & Book Covers (latest update)
+
+**Fine rule** — Tk 20 per day after the due date.
+- **Unpaid:** counted from the due date up to *today*, so it keeps growing until it is paid (even if the book was already returned).
+- **Paid:** counted from the due date up to the day it was *paid*, then frozen (stored in `fines.paid_date`).
+- Books returned on time never carry a fine.
+
+**Book covers** — the Books page is now a cover shelf (What's new / Books we love / All books) with search and a details pop-up. Admins can upload a cover (JPG/PNG/WEBP, max 3 MB) or paste an image URL in Add/Edit Book; books without one automatically try the real cover from Open Library (by ISBN, needs internet), and fall back to a generated cover if none is found.
+
+**Existing database?** Run `migration_fines_and_covers.sql` once (a fresh import of `ewu_library.sql` already includes it). Make sure `uploads/covers/` is writable by the web server.
+
+**Admin dashboard** — redesigned with live charts (borrowing trend with 7/14/30-day toggle, fines gauge, category donut), overdue list with live fines, activity feed, most-borrowed shelf and a "Book of the day" picker. Files: `admin_dashboard.php`, `assets/css/dashboard.css`, `assets/js/dashboard.js`.

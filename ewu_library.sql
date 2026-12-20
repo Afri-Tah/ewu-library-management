@@ -125,6 +125,7 @@ CREATE TABLE `books` (
   `author_id` int(11) NOT NULL,
   `category_id` int(11) NOT NULL,
   `publisher_id` int(11) NOT NULL,
+  `cover_image` varchar(255) DEFAULT NULL,   -- http(s) URL or uploads/covers/<file>; NULL = generated cover
   PRIMARY KEY (`book_id`),
   UNIQUE KEY `isbn` (`isbn`),
   KEY `author_id` (`author_id`),
@@ -180,6 +181,7 @@ CREATE TABLE `fines` (
   `borrow_id` int(11) NOT NULL,
   `amount` decimal(8,2) NOT NULL DEFAULT 0.00,
   `status` enum('Paid','Unpaid') DEFAULT 'Unpaid',
+  `paid_date` date DEFAULT NULL,             -- day the fine was paid; fine stops growing here
   PRIMARY KEY (`fine_id`),
   UNIQUE KEY `borrow_id` (`borrow_id`),
   CONSTRAINT `fk_fine_borrow` FOREIGN KEY (`borrow_id`) REFERENCES `borrows` (`borrow_id`) ON DELETE CASCADE ON UPDATE CASCADE

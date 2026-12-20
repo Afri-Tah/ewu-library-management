@@ -4,58 +4,16 @@ require_once __DIR__ . '/includes/functions.php';
 require_login();
 require_once __DIR__ . '/includes/db_connect.php';
 
-// Finalized fines: rows already in `fines`, created at return time.
-if (is_admin()) {
-    $sql = "SELECT fines.fine_id, members.full_name, books.title, fines.amount, fines.status
-            FROM fines
-            INNER JOIN borrows ON fines.borrow_id = borrows.borrow_id
-            INNER JOIN members ON borrows.member_id = members.member_id
-            INNER JOIN books ON borrows.book_id = books.book_id
-            ORDER BY fines.fine_id DESC";
-    $result = $conn->query($sql);
-} else {
-    $user_id = $_SESSION['user_id'];
-    $stmt = $conn->prepare(
-        "SELECT fines.fine_id, members.full_name, books.title, fines.amount, fines.status
-         FROM fines
-         INNER JOIN borrows ON fines.borrow_id = borrows.borrow_id
-         INNER JOIN members ON borrows.member_id = members.member_id
-         INNER JOIN books ON borrows.book_id = books.book_id
-         WHERE members.user_id = ?
-         ORDER BY fines.fine_id DESC"
-    );
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-}
+// One list: every borrow that has gone past its due date.
+//   Unpaid -> fine runs from the due date up to TODAY (keeps growing daily).
+//   Paid   -> fine is frozen from the due date up to the day it was PAID.
+// Rate: FINE_PER_DAY (20 Tk). See compute_fine() in includes/functions.php.
+$rows = fetch_fine_rows($conn, is_admin() ? null : (int)$_SESSION['user_id']);
 
-// Accruing fines: books that are overdue and still checked out. No row in
-// `fines` exists for these yet (that only happens on return), so previously
-// these were invisible everywhere — a member could owe a large amount and
-// nobody would see a number until the book actually came back. Compute the
-// live estimate here instead of waiting for the return.
-if (is_admin()) {
-    $accrue_sql = "SELECT borrows.borrow_id, members.full_name, books.title, borrows.due_date
-                    FROM borrows
-                    INNER JOIN members ON borrows.member_id = members.member_id
-                    INNER JOIN books ON borrows.book_id = books.book_id
-                    WHERE borrows.status = 'Borrowed' AND borrows.due_date < CURDATE()
-                    ORDER BY borrows.due_date ASC";
-    $accruing_result = $conn->query($accrue_sql);
-} else {
-    $stmt = $conn->prepare(
-        "SELECT borrows.borrow_id, members.full_name, books.title, borrows.due_date
-         FROM borrows
-         INNER JOIN members ON borrows.member_id = members.member_id
-         INNER JOIN books ON borrows.book_id = books.book_id
-         WHERE members.user_id = ? AND borrows.status = 'Borrowed' AND borrows.due_date < CURDATE()
-         ORDER BY borrows.due_date ASC"
-    );
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $accruing_result = $stmt->get_result();
+$total_unpaid = 0;
+foreach ($rows as $r) {
+    if ($r['fine']['status'] === 'Unpaid') $total_unpaid += $r['fine']['amount'];
 }
-$accruing_rows = $accruing_result->fetch_all(MYSQLI_ASSOC);
 
 $page_title = "Fine List";
 include 'header.php';
@@ -64,26 +22,48 @@ include 'header.php';
 <div class="card">
 <h2>Fine List</h2>
 
+<p class="fine-rule">
+  Fine rate: <b>&#2547;<?php echo (int)FINE_PER_DAY; ?> per day</b> after the due date.
+  Unpaid fines are counted from the due date up to <b>today</b>;
+  once paid, the fine stops at the <b>date it was paid</b>.
+</p>
+
 <div class="table-wrap">
 <table>
 <tr>
-<th>ID</th><th>Member</th><th>Book</th><th>Amount</th><th>Status</th>
+<th>Member</th><th>Book</th><th>Due Date</th><th>Counted Until</th>
+<th>Days Late</th><th>Amount</th><th>Status</th>
 <?php if (is_admin()): ?><th>Pay</th><?php endif; ?>
 </tr>
 
-<?php while ($row = $result->fetch_assoc()): ?>
+<?php foreach ($rows as $row): $f = $row['fine']; ?>
 <tr>
-<td><?php echo (int)$row['fine_id']; ?></td>
 <td><?php echo h($row['full_name']); ?></td>
 <td><?php echo h($row['title']); ?></td>
-<td><?php echo h(number_format((float)$row['amount'], 2)); ?></td>
-<td><span class="badge <?php echo $row['status'] === 'Paid' ? 'badge-ok' : 'badge-bad'; ?>"><?php echo h($row['status']); ?></span></td>
+<td><?php echo h($row['due_date']); ?></td>
+<td>
+<?php if ($f['status'] === 'Paid'): ?>
+  <?php echo $f['until'] ? h($f['until']) . ' <small class="muted">(paid)</small>' : '&mdash;'; ?>
+<?php else: ?>
+  <?php echo h($f['until']); ?> <small class="muted">(today)</small>
+<?php endif; ?>
+</td>
+<td><?php echo (int)$f['days']; ?></td>
+<td><b><?php echo h(number_format($f['amount'], 2)); ?></b></td>
+<td>
+<?php if ($f['status'] === 'Paid'): ?>
+  <span class="badge badge-ok">Paid</span>
+<?php else: ?>
+  <span class="badge badge-bad">Unpaid</span>
+  <?php if ($row['borrow_status'] !== 'Returned'): ?><br><small class="muted">book not returned</small><?php endif; ?>
+<?php endif; ?>
+</td>
 <?php if (is_admin()): ?>
 <td>
-<?php if ($row['status'] === 'Unpaid'): ?>
-  <form method="POST" action="pay_fine.php" onsubmit="return confirm('Mark this fine as paid?');" style="display:inline;">
+<?php if ($f['status'] === 'Unpaid'): ?>
+  <form method="POST" action="pay_fine.php" onsubmit="return confirm('Mark this fine as paid today? The fine will stop growing at &#2547;<?php echo h(number_format($f['amount'], 2)); ?>.');" style="display:inline;">
     <?php echo csrf_field(); ?>
-    <input type="hidden" name="id" value="<?php echo (int)$row['fine_id']; ?>">
+    <input type="hidden" name="borrow_id" value="<?php echo (int)$row['borrow_id']; ?>">
     <button type="submit" class="btn-sm">Pay</button>
   </form>
 <?php else: ?>
@@ -92,28 +72,15 @@ include 'header.php';
 </td>
 <?php endif; ?>
 </tr>
-<?php endwhile; ?>
-<?php foreach ($accruing_rows as $row):
-    $late = days_late($row['due_date']);
-    $amount = $late * FINE_PER_DAY;
-?>
-<tr>
-<td>—</td>
-<td><?php echo h($row['full_name']); ?></td>
-<td><?php echo h($row['title']); ?></td>
-<td><?php echo h(number_format($amount, 2)); ?></td>
-<td><span class="badge badge-bad">Accruing</span></td>
-<?php if (is_admin()): ?>
-<td><span title="Book is still checked out — fine finalizes and becomes payable once it's returned.">Not yet returned</span></td>
-<?php endif; ?>
-</tr>
 <?php endforeach; ?>
+<?php if (!$rows): ?>
+<tr><td colspan="<?php echo is_admin() ? 8 : 7; ?>" style="text-align:center;">No fines &mdash; nothing is overdue.</td></tr>
+<?php endif; ?>
 </table>
 </div>
-<?php if (!empty($accruing_rows)): ?>
-<p style="margin-top:8px; font-size:0.9em; color:#666;">
-  "Accruing" rows are books still checked out past their due date — the fine grows daily (৳<?php echo (int)FINE_PER_DAY; ?>/day) and becomes a real, payable record once the book is returned.
-</p>
+
+<?php if ($total_unpaid > 0): ?>
+<p class="fine-total">Total unpaid today: <b>&#2547;<?php echo h(number_format($total_unpaid, 2)); ?></b></p>
 <?php endif; ?>
 </div>
 

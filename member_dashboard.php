@@ -16,13 +16,18 @@ $member = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
 $rows = [];
+$fine_by_borrow = [];
 $active_count = 0;
 $returned_count = 0;
 
 if ($member) {
     $id = $member['member_id'];
+    // Same fine list as the Fines page: unpaid = due date -> today, paid = due date -> paid date.
+    foreach (fetch_fine_rows($conn, (int)$user_id) as $fr) {
+        $fine_by_borrow[$fr['borrow_id']] = $fr['fine'];
+    }
     $stmt = $conn->prepare(
-        "SELECT books.title, borrows.borrow_date, borrows.due_date, borrows.status
+        "SELECT borrows.borrow_id, books.title, borrows.borrow_date, borrows.due_date, borrows.status
          FROM borrows
          INNER JOIN books ON borrows.book_id = books.book_id
          WHERE borrows.member_id = ?
@@ -51,14 +56,19 @@ if ($member) {
       <?php while ($row = $rows->fetch_assoc()):
           $status = effective_borrow_status($row['status'], $row['due_date']);
           $badge_class = $status === 'Returned' ? 'badge-ok' : ($status === 'Overdue' ? 'badge-bad' : 'badge-warn');
-          $late = $status === 'Overdue' ? days_late($row['due_date']) : 0;
+          $fine = $fine_by_borrow[$row['borrow_id']] ?? null;   // null = never late, no fine
       ?>
       <tr>
         <td><?php echo h($row['title']); ?></td>
         <td><?php echo h($row['borrow_date']); ?></td>
         <td><?php echo h($row['due_date']); ?></td>
         <td><span class="badge <?php echo $badge_class; ?>"><?php echo h($status); ?></span></td>
-        <td><?php echo $late > 0 ? h(number_format($late * FINE_PER_DAY, 2)) . ' (accruing)' : '—'; ?></td>
+        <td>
+          <?php if (!$fine): ?>&mdash;
+          <?php elseif ($fine['status'] === 'Paid'): ?><?php echo h(number_format($fine['amount'], 2)); ?> <span class="badge badge-ok">Paid</span>
+          <?php else: ?><b><?php echo h(number_format($fine['amount'], 2)); ?></b> <small class="muted">(<?php echo (int)$fine['days']; ?> days &times; &#2547;<?php echo (int)FINE_PER_DAY; ?>, unpaid)</small>
+          <?php endif; ?>
+        </td>
       </tr>
       <?php endwhile; ?>
     </table>

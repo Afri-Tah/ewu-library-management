@@ -20,7 +20,7 @@ try {
     $borrow = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    if (!$borrow || $borrow['status'] !== 'Borrowed') {
+    if (!$borrow || $borrow['status'] === 'Returned') {
         $conn->rollback();
         die("This borrow record is invalid or already returned.");
     }
@@ -39,19 +39,17 @@ try {
     $stmt->execute();
     $stmt->close();
 
+    // The fine itself is always computed live from the due date (see
+    // compute_fine() in includes/functions.php): while unpaid it runs up to
+    // today, once paid it stops at the payment date. We still record a row
+    // here so the fine has an ID and can be marked paid later; the amount
+    // stored on an unpaid row is only a snapshot and is never shown.
     $late_days = days_late($due_date, $return_date);
     if ($late_days > 0) {
         $amount = $late_days * FINE_PER_DAY;
-
-        // Use INSERT ... ON DUPLICATE KEY UPDATE instead of a plain INSERT.
-        // `fines.borrow_id` is UNIQUE, so if a fine row for this borrow
-        // already exists (e.g. left over from an earlier admin edit or a
-        // retried return), a plain INSERT throws a duplicate-key exception
-        // and the whole return silently fails with a generic error. This
-        // recalculates the amount and keeps going instead of crashing.
         $stmt = $conn->prepare(
             "INSERT INTO fines (borrow_id, amount, status) VALUES (?, ?, 'Unpaid')
-             ON DUPLICATE KEY UPDATE amount = VALUES(amount)"
+             ON DUPLICATE KEY UPDATE amount = IF(status = 'Unpaid', VALUES(amount), amount)"
         );
         $stmt->bind_param("id", $borrow_id, $amount);
         $stmt->execute();

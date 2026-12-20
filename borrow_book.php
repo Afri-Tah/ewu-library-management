@@ -57,6 +57,7 @@ if (isset($_POST['borrow'])) {
 
 $members = $conn->query("SELECT member_id, full_name FROM members ORDER BY full_name");
 $books   = $conn->query("SELECT book_id, title, available_copies FROM books WHERE available_copies > 0 ORDER BY title");
+$preselect = (int)($_POST['book_id'] ?? $_GET['book_id'] ?? 0);   // set when coming from a book cover
 $page_title = "Borrow Book";
 include 'header.php';
 ?>
@@ -83,7 +84,7 @@ Book<br>
 <select name="book_id" required>
 <option value="">Select Book</option>
 <?php while ($row = $books->fetch_assoc()): ?>
-<option value="<?php echo (int)$row['book_id']; ?>">
+<option value="<?php echo (int)$row['book_id']; ?>"<?php echo (int)$row['book_id'] === $preselect ? ' selected' : ''; ?>>
 <?php echo h($row['title']); ?> (Available: <?php echo (int)$row['available_copies']; ?>)
 </option>
 <?php endwhile; ?>
